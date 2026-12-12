@@ -63,7 +63,6 @@ module.exports = function create(ctx) {
         data: null,
         error: null,
         lastRefreshAt: 0,
-        configOpen: false,
         tokenConfigured: false,
     };
     let ticket = 0;
@@ -116,13 +115,13 @@ module.exports = function create(ctx) {
     }
 
     function snapshot() {
+        if (signal && typeof signal.Version === "function") signal.Version();
         configured();
         return {
             loading: state.loading,
             data: state.data,
             error: state.error,
             lastRefreshAt: state.lastRefreshAt,
-            configOpen: state.configOpen,
             tokenConfigured: state.tokenConfigured,
             transportAvailable: transportAvailable(),
             storeDurable: durable,
@@ -130,15 +129,8 @@ module.exports = function create(ctx) {
         };
     }
 
-    function toggleConfig() {
-        state.configOpen = !state.configOpen;
-        fire();
-        return state.configOpen;
-    }
-
     function saveToken(value) {
         const token = typeof value === "string" ? value.trim() : "";
-        state.configOpen = true;
         if (token === "") {
             setError("missing_token", "Escribí el token del backend antes de guardar.");
             fire();
@@ -173,7 +165,6 @@ module.exports = function create(ctx) {
             state.lastRefreshAt = 0;
         }
         state.error = null;
-        state.configOpen = false;
         configured();
         fire();
         return true;
@@ -198,7 +189,6 @@ module.exports = function create(ctx) {
         state.error = null;
         state.data = null;
         state.lastRefreshAt = 0;
-        state.configOpen = true;
         configured();
         fire();
         return true;
@@ -209,8 +199,7 @@ module.exports = function create(ctx) {
         if (state.loading) return false;
         configured();
         if (!state.tokenConfigured) {
-            setError("missing_token", "Falta el token del backend local. Configuralo para consultar.");
-            state.configOpen = true;
+            setError("missing_token", "Falta el token del backend local. Configuralo en Ajustes → Observador.");
             fire();
             return false;
         }
@@ -236,9 +225,6 @@ module.exports = function create(ctx) {
         state.loading = false;
         if (!result.ok) {
             state.error = result.error;
-            if (result.error && (result.error.code === "missing_token" || result.error.code === "unauthorized" || result.error.code === "config")) {
-                state.configOpen = true;
-            }
             fire();
             return false;
         }
@@ -254,7 +240,6 @@ module.exports = function create(ctx) {
         onRefresh: () => refresh(),
         onSaveToken: (value) => saveToken(value),
         onClearToken: () => clearToken(),
-        onToggleConfig: () => toggleConfig(),
     });
 
     function panelState() {
@@ -283,6 +268,16 @@ module.exports = function create(ctx) {
     if (typeof ctx.AddPanel !== "function") {
         throw new Error("rune-observer: the host did not provide AddPanel");
     }
+    if (typeof ctx.AddSettingsPage === "function") {
+        ctx.AddSettingsPage({
+            id: "observer",
+            title: "Observador",
+            description: "Conexión y token del Observador",
+            icon: "observer",
+            entries: [{ id: "obs-config", title: "Conexión" }],
+            render: target => view.settings(target, snapshot()),
+        });
+    }
     ctx.AddPanel({
         id: PANEL,
         title: "Observador",
@@ -294,7 +289,6 @@ module.exports = function create(ctx) {
             panel.open = false;
             panel.state = "closed";
             state.loading = false;
-            state.configOpen = false;
             view.reset();
         },
         render: (target, props) => {
@@ -313,7 +307,6 @@ module.exports = function create(ctx) {
         refresh,
         saveToken,
         clearToken,
-        toggleConfig,
         state: snapshot,
         panel: () => ({ ...panel }),
         tokenConfigured: () => {

@@ -65,7 +65,8 @@ function createObserverView(ctx, actions) {
         clearEditor();
     }
 
-    function render(view, props, input) {
+    function render(view, props, input, settingsOnly = false) {
+        if (signal && typeof signal.Version === "function") signal.Version();
         const state = input && typeof input === "object" ? input : {};
         const w = Math.max(1, Math.floor(props && Number.isFinite(props.width) ? props.width : 1));
         const h = Math.max(1, Math.floor(props && Number.isFinite(props.height) ? props.height : 1));
@@ -94,7 +95,6 @@ function createObserverView(ctx, actions) {
         const error = state.error && typeof state.error === "object" ? state.error : null;
         const loading = state.loading === true;
         const configured = state.tokenConfigured === true;
-        const configOpen = state.configOpen === true || !configured;
         const transport = state.transportAvailable !== false;
         const durable = state.storeDurable !== false;
         const lastRefreshAt = Number.isFinite(state.lastRefreshAt) ? state.lastRefreshAt : 0;
@@ -102,48 +102,7 @@ function createObserverView(ctx, actions) {
         const sessions = data && Array.isArray(data.sessions) ? data.sessions : [];
         const totals = data && data.totals && typeof data.totals === "object" ? data.totals : null;
 
-        function subtitle() {
-            if (!transport) return "Transporte HTTP no disponible";
-            if (!configured) return "Token sin configurar";
-            if (loading) return "Consultando el backend local…";
-            if (error) return "La última consulta falló";
-            if (data) return "Actualizado " + model.relativeTime(lastRefreshAt || 0, now);
-            return "Sin datos cargados";
-        }
-
-        const heading = ui.col({ grow: 1, shrink: true, minW: 0, gap: 1 }, [
-            txt("Observador", 16, ink, { weight: "semibold", truncate: true }),
-            txt(subtitle(), 11, error ? hex(C.error) : muted, { truncate: true }),
-        ]);
-        const refresh = button(
-            "obs-refresh",
-            loading ? "Actualizando…" : "Actualizar",
-            loading ? "Esperando la respuesta del backend" : "Consultar el backend local ahora; no hay refresco automático",
-            () => invoke("onRefresh"),
-            { variant: "primary", disabled: loading || !transport || typeof callbacks.onRefresh !== "function", loading },
-        );
-        // With no token the configuration is forced open, so a "hide" button would do nothing.
-        const configToggle = configured
-            ? button(
-                "obs-config-toggle",
-                configOpen ? "Ocultar token" : "Configurar token",
-                configOpen ? "Cerrar la configuración del token" : "Configurar el token del backend local",
-                () => invoke("onToggleConfig"),
-                { variant: "ghost", disabled: typeof callbacks.onToggleConfig !== "function" },
-            )
-            : null;
-        const rightChildren = configToggle ? [configToggle, refresh] : [refresh];
-        const right = compact ? null : ui.row({ gap: 6, align: "center", shrink: false }, rightChildren);
-        const header = compact
-            ? ui.col({ gap: 0, fill: hex(C.bar) }, [
-                ui.row({ h: 44, px: 10, gap: 6, align: "center" }, configToggle ? [heading, configToggle] : [heading]),
-                ui.row({ h: 38, px: 10, gap: 6, align: "center" }, [refresh]),
-            ])
-            : ui.row({ h: headerHeight, px: 12, gap: 8, align: "center", fill: hex(C.bar) }, [heading, right]);
-
-        const content = [];
-
-        if (configOpen) {
+        if (settingsOnly) {
             const statusColor = configured ? hex(C.success) : hex(C.warning);
             const status = ui.row({ gap: 6, align: "center" }, [
                 ui.box({ w: 7, h: 7, radius: 4, fill: statusColor }, []),
@@ -167,10 +126,41 @@ function createObserverView(ctx, actions) {
             ];
             if (!durable) notes.push(txt("Este build no ofrece Store: el token dura solo esta ventana.", 10, hex(C.warning)));
             if (!transport) notes.push(txt("Este build no ofrece Http.FetchAsync: no hay transporte al backend.", 10, hex(C.error)));
-            content.push(ui.col({
+            if (error && ["config", "store", "missing_token", "unauthorized"].includes(error.code))
+                notes.push(txt(safeErrorMessage(error.message), 12, hex(C.error)));
+            return ui.col({ gap: 14, pad: 16 }, [ui.col({
                 key: "obs-config", pad: 12, gap: 8, fill: hex(C.card), border: hex(C.rim), radius: 12,
-            }, [status, field, ui.row({ gap: 6, pt: 2 }, [save, clear]), ...notes]));
+            }, [status, field, ui.row({ gap: 6, pt: 2 }, [save, clear]), ...notes])]);
         }
+
+        function subtitle() {
+            if (!transport) return "Transporte HTTP no disponible";
+            if (!configured) return "Token sin configurar";
+            if (loading) return "Consultando el backend local…";
+            if (error) return "La última consulta falló";
+            if (data) return "Actualizado " + model.relativeTime(lastRefreshAt || 0, now);
+            return "Sin datos cargados";
+        }
+
+        const heading = ui.col({ grow: 1, shrink: true, minW: 0, gap: 1 }, [
+            txt("Observador", 16, ink, { weight: "semibold", truncate: true }),
+            txt(subtitle(), 11, error ? hex(C.error) : muted, { truncate: true }),
+        ]);
+        const refresh = button(
+            "obs-refresh",
+            loading ? "Actualizando…" : "Actualizar",
+            loading ? "Esperando la respuesta del backend" : "Consultar el backend local ahora; no hay refresco automático",
+            () => invoke("onRefresh"),
+            { variant: "primary", disabled: loading || !transport || typeof callbacks.onRefresh !== "function", loading },
+        );
+        const header = compact
+            ? ui.col({ gap: 0, fill: hex(C.bar) }, [
+                ui.row({ h: 44, px: 10, gap: 6, align: "center" }, [heading]),
+                ui.row({ h: 38, px: 10, gap: 6, align: "center" }, [refresh]),
+            ])
+            : ui.row({ h: headerHeight, px: 12, gap: 8, align: "center", fill: hex(C.bar) }, [heading, refresh]);
+
+        const content = [];
 
         if (error) {
             const retry = button("obs-retry", "Reintentar", "Volver a consultar el backend local", () => invoke("onRefresh"), {
@@ -250,7 +240,7 @@ function createObserverView(ctx, actions) {
                 : !transport
                     ? "Este build de Rune no ofrece Http.FetchAsync; el adaptador no tiene transporte al backend."
                     : !configured
-                        ? "Configurá el token del backend y después pulsá Actualizar."
+                        ? "Configurá el token en Ajustes → Observador y después pulsá Actualizar."
                         : "Pulsá Actualizar para consultar el backend local.";
             content.push(ui.col({
                 key: loading ? "obs-loading" : "obs-idle", pad: 16, gap: 6,
@@ -270,7 +260,7 @@ function createObserverView(ctx, actions) {
         ]);
     }
 
-    return { render, reset };
+    return { render, settings: (target, state) => render(target, {}, state, true), reset };
 }
 
 module.exports = { createObserverView };

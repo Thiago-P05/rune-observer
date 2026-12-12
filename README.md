@@ -50,7 +50,7 @@ error que el backend agregue se descartan antes de llegar a la vista.
 - **Estados:** sin datos cargados, consultando, error (con **Reintentar**) y vacío
   (`Sin actividad todavía`). Si un refresco falla, se conservan los últimos datos correctos y se
   avisa que son los últimos.
-- **Token:** campo `secure`, botón **Guardar token** y **Quitar**. El valor guardado no se vuelve a
+- **Ajustes → Observador → Token:** campo `secure`, botón **Guardar token** y **Quitar**. El valor guardado no se vuelve a
   mostrar. La configuración queda en el Store global `observerSettings`.
 
 ## Transporte: decisión y límite

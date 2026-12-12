@@ -74,6 +74,7 @@ function makeHost(options) {
         CreateSignal() { return { Fire() { calls.fires += 1; } }; },
         Disposing: { Connect(fn) { calls.disposers.push(fn); return {}; } },
         AddCommand(spec) { calls.command = spec; },
+        AddSettingsPage(spec) { calls.settingsPage = spec; },
         AddPanel(spec) { calls.panel = spec; },
     };
     const view = {
@@ -138,7 +139,6 @@ test("refresh without a token reports the missing token and does not call the tr
     const ok = await h.api.refresh();
     a.equal(ok, false);
     a.equal(h.api.state().error.code, "missing_token");
-    a.equal(h.api.state().configOpen, true);
     a.equal(h.api.state().loading, false);
     a.equal(h.calls.http.length, 0);
     a.ok(h.calls.fires > 0);
@@ -151,7 +151,6 @@ test("saving a token trims it, stores it and keeps it out of the view state", ()
     a.equal(h.api.tokenConfigured(), true);
     a.equal(h.getStoreValue().token, "secret-token");
     a.equal(h.api.state().error, null);
-    a.equal(h.api.state().configOpen, false);
     a.equal(JSON.stringify(h.api.state()).includes("secret-token"), false);
     render(h);
     a.equal(JSON.stringify(h.calls.models.at(-1)).includes("secret-token"), false);
@@ -248,7 +247,6 @@ test("an unauthorized refresh preserves the last data and opens the token config
     a.equal(state.error.message.includes("secret-token"), false);
     a.equal(state.error.message.includes("private body"), false);
     a.equal(state.data, previous);
-    a.equal(state.configOpen, true);
 });
 
 test("an invalid payload is a format error and leaves the previous data untouched", async () => {
@@ -269,7 +267,6 @@ test("an invalid stored token opens the configuration instead of silently failin
     render(h);
     a.equal(await h.api.refresh(), false);
     a.equal(h.api.state().error.code, "config");
-    a.equal(h.api.state().configOpen, true);
     a.equal(h.calls.http.length, 0);
 });
 
@@ -368,18 +365,19 @@ test("clearing the token removes it from the Store and opens the configuration a
     a.equal(h.api.clearToken(), true);
     a.equal(h.api.tokenConfigured(), false);
     a.equal(h.getStoreValue().token, "");
-    a.equal(h.api.state().configOpen, true);
     a.equal(JSON.stringify(h.api.state()).includes("secret-token"), false);
 });
 
-test("toggleConfig flips the panel state and wakes the view", () => {
+test("registers Observador in Settings independently of panel lifecycle", () => {
     const h = mount();
-    render(h);
-    const before = h.api.state().configOpen;
-    const next = h.api.toggleConfig();
-    a.equal(next, !before);
-    a.equal(h.api.state().configOpen, next);
-    a.ok(h.calls.fires > 0);
+    h.view.settings = (_, state) => state.tokenConfigured;
+    const page = h.calls.settingsPage;
+    a.equal(page.title, "Observador");
+    a.equal(page.render({}), false);
+    a.equal(h.api.saveToken("secret-token"), true);
+    a.equal(page.render({}), true);
+    a.equal(h.api.clearToken(), true);
+    a.equal(page.render({}), false);
 });
 
 test("refresh before the panel renders is a no-op", async () => {

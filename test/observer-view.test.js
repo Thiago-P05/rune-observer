@@ -83,7 +83,7 @@ function makeActions() {
 const NOW = Date.UTC(2026, 0, 31, 12, 0, 0);
 function model(overrides) {
     return {
-        loading: false, data: null, error: null, lastRefreshAt: 0, configOpen: false,
+        loading: false, data: null, error: null, lastRefreshAt: 0,
         tokenConfigured: false, transportAvailable: true, storeDurable: true, now: NOW,
         ...(overrides || {}),
     };
@@ -103,7 +103,7 @@ function render(view, input, width, height) {
     return view.render({ Handler: (fn) => fn, dark: true }, { width: width || 720, height: height || 600 }, input);
 }
 
-test("idle state explains the manual refresh and reveals a secure token field", () => {
+test("idle state explains the manual refresh and keeps the secure field in Settings only", () => {
     const { ctx, editor } = makeCtx();
     const { actions, calls } = makeActions();
     const view = createObserverView(ctx, actions);
@@ -111,19 +111,22 @@ test("idle state explains the manual refresh and reveals a secure token field", 
     const text = allText(root).join("\n");
     a.match(text, /Sin datos cargados/);
     a.match(text, /Token sin configurar/);
-    a.match(text, /Configurá el token del backend y después pulsá Actualizar/);
-    a.match(text, /Bearer a http:\/\/127\.0\.0\.1:8790\/v1\/activity/);
+    a.match(text, /Ajustes → Observador/);
+    a.equal(byKey(root, "obs-token"), null);
+    const settings = view.settings({}, model());
+    a.equal(byKey(settings, "obs-refresh"), null);
+    a.match(allText(settings).join("\n"), /Bearer a http:\/\/127\.0\.0\.1:8790\/v1\/activity/);
     a.ok(byKey(root, "obs-idle"));
-    const field = byKey(root, "obs-token");
+    const field = byKey(settings, "obs-token");
     a.equal(field.props.secure, true);
     a.equal(field.props.editor, editor);
     a.equal(byKey(root, "obs-refresh").props.text, "Actualizar");
-    a.equal(byKey(root, "obs-clear-token").props.disabled, true);
+    a.equal(byKey(settings, "obs-clear-token").props.disabled, true);
     a.equal(byKey(root, "obs-config-toggle"), null);
     byKey(root, "obs-refresh").props.onPress();
     a.equal(calls.refresh, 1);
     editor.value = "SECRET-TOKEN";
-    byKey(root, "obs-save-token").props.onPress();
+    byKey(settings, "obs-save-token").props.onPress();
     a.deepEqual(calls.save, ["SECRET-TOKEN"]);
     a.equal(editor.value, "");
     a.equal(allText(root).join("\n").includes("SECRET-TOKEN"), false);
@@ -227,7 +230,7 @@ test("a host without Http.FetchAsync says so and does not offer a dead refresh",
     const text = allText(root).join("\n");
     a.match(text, /Transporte HTTP no disponible/);
     a.match(text, /Http\.FetchAsync/);
-    const unconfigured = render(view, model({ transportAvailable: false }));
+    const unconfigured = view.settings({}, model({ transportAvailable: false }));
     a.match(allText(unconfigured).join("\n"), /no hay transporte al backend/);
 });
 
@@ -235,7 +238,7 @@ test("a host without Store warns that the token lasts only for this window", () 
     const { ctx } = makeCtx();
     const { actions } = makeActions();
     const view = createObserverView(ctx, actions);
-    const root = render(view, model({ storeDurable: false }));
+    const root = view.settings({}, model({ storeDurable: false }));
     a.match(allText(root).join("\n"), /solo esta ventana/);
 });
 
@@ -257,7 +260,7 @@ test("the view never renders a token even if one is placed in the model or the e
     const { actions } = makeActions();
     const view = createObserverView(ctx, actions);
     editor.value = "SECRET-IN-EDITOR";
-    const root = render(view, model({ token: "SECRET-IN-MODEL", tokenConfigured: true, configOpen: true }));
+    const root = view.settings({}, model({ token: "SECRET-IN-MODEL", tokenConfigured: true }));
     const text = allText(root).join("\n");
     a.equal(text.includes("SECRET-IN-EDITOR"), false);
     a.equal(text.includes("SECRET-IN-MODEL"), false);
@@ -275,8 +278,9 @@ test("reset clears the token editor and leaves the rest to the panel", () => {
 test("without callbacks the buttons are present but inert, not decorative no-ops", () => {
     const { ctx } = makeCtx();
     const view = createObserverView(ctx, {});
-    const root = render(view, model({ tokenConfigured: true, configOpen: true }));
+    const root = render(view, model({ tokenConfigured: true }));
+    const settings = view.settings({}, model({ tokenConfigured: true }));
     a.equal(byKey(root, "obs-refresh").props.onPress, undefined);
-    a.equal(byKey(root, "obs-save-token").props.disabled, true);
-    a.equal(byKey(root, "obs-clear-token").props.disabled, true);
+    a.equal(byKey(settings, "obs-save-token").props.disabled, true);
+    a.equal(byKey(settings, "obs-clear-token").props.disabled, true);
 });
