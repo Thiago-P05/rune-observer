@@ -8,7 +8,7 @@ const Module = require("node:module");
 const viewState = { view: null, actions: null };
 const load = Module._load;
 Module._load = function (request) {
-    if (request === "@opencode/ui") return {};
+    if (request === "@opencode/ui") return { button: props => props };
     if (request === "./observer-view") {
         return {
             createObserverView: (ctx, actions) => {
@@ -51,9 +51,10 @@ function makeHost(options) {
         },
     };
     const services = {
-        Layout: {
-            OpenPanel(id) { calls.opened.push(id); },
-            PanelState(id, sessionId) { return config.panelState; },
+        Dialog: {
+            Open(id) { calls.opened.push(id); },
+            IsOpen() { return false; },
+            Close() { calls.closed = true; },
         },
         Store: config.noStore ? undefined : {
             Value(name, fallback) {
@@ -75,7 +76,8 @@ function makeHost(options) {
         Disposing: { Connect(fn) { calls.disposers.push(fn); return {}; } },
         AddCommand(spec) { calls.command = spec; },
         AddSettingsPage(spec) { calls.settingsPage = spec; },
-        AddPanel(spec) { calls.panel = spec; },
+        AddSlot(spec) { calls.slot = spec; },
+        AddDialog(spec) { calls.panel = spec; },
     };
     const view = {
         reset() { calls.resets += 1; },
@@ -108,16 +110,19 @@ test("registers the panel and the /observador command, and opens on request", ()
     const h = mount();
     a.equal(h.calls.panel.id, "observer");
     a.equal(h.calls.panel.title, "Observador");
-    a.equal(h.calls.panel.icon, "observer");
-    a.equal(h.calls.panel.launcher, true);
-    a.equal(h.calls.panel.width, 680);
+    a.equal(h.calls.panel.size, "fullscreen");
+    a.equal(h.calls.slot.at, "sidebar.section");
+    a.ok(h.calls.slot.order > 10);
+    const link = h.calls.slot.render();
+    a.equal(link.text, "Observador");
+    link.onPress();
     a.equal(h.calls.command.slash.name, "observador");
     h.calls.command.run();
-    a.deepEqual(h.calls.opened, ["observer"]);
+    a.deepEqual(h.calls.opened, ["observer", "observer"]);
     render(h);
     a.equal(h.api.panel().open, true);
-    a.equal(h.api.panel().sessionId, "ses_1");
-    a.equal(h.api.panel().directory, "/a");
+
+
     a.equal(h.api.panel().state, "visible");
     const model = h.calls.models.at(-1);
     a.equal(model.tokenConfigured, false);
@@ -288,7 +293,7 @@ test("closing the panel discards an in-flight answer", async () => {
     });
     render(h);
     const pending = h.api.refresh();
-    h.calls.panel.onClose();
+    h.calls.panel.onDismiss();
     resolveHttp({ ok: true, status: 200, json: VALID });
     a.equal(await pending, false);
     a.equal(h.api.state().data, null);

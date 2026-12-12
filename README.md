@@ -1,8 +1,7 @@
 # rune-observer — Observador local (etapa 1)
 
 Plugin independiente de Rune para ver métricas agregadas y sesiones desde un servidor de Observer por
-Tailscale. **Esta unidad deja solo la fuente en `extra/rune-observer`: no se instaló ni se
-copió a `plugins/`, y no incluye el backend.**
+Tailscale. Abrí **Observador** debajo de Bots o usá `/observador`. La vista ocupa la ventana. Cerrala con **Cerrar** o Esc. El token sigue en Ajustes → Observador.
 
 ## Camino rápido
 
@@ -82,7 +81,7 @@ servidor loopback real de fixture, pero **no contra el backend previsto ni contr
 |---|---|
 | `plugin/plugin.toml` | id `rune-observer`, contrato `1.15`, entry `init.js`, Store global `observerSettings` |
 | `plugin/init.js` | `defineWindow` → `observer-panel.js` |
-| `plugin/observer-panel.js` | registro del panel y del comando `/observador`, estado y token |
+| `plugin/observer-panel.js` | registro del acceso lateral y del diálogo de pantalla completa y del comando `/observador`, estado y token |
 | `plugin/observer-view.js` | panel: métricas, sesiones, configuración, error/vacío |
 | `plugin/activity-client.js` | GET por Tailscale, Bearer, validación de transporte y errores seguros |
 | `plugin/activity-model.js` | contrato JSON, agregados y tiempo relativo |

@@ -68,15 +68,15 @@ function createObserverView(ctx, actions) {
     function render(view, props, input, settingsOnly = false) {
         if (signal && typeof signal.Version === "function") signal.Version();
         const state = input && typeof input === "object" ? input : {};
-        const w = Math.max(1, Math.floor(props && Number.isFinite(props.width) ? props.width : 1));
-        const h = Math.max(1, Math.floor(props && Number.isFinite(props.height) ? props.height : 1));
+        const w = Number.isFinite(props?.width) ? Math.max(1, Math.floor(props.width)) : "full";
+        const h = Number.isFinite(props?.height) ? Math.max(1, Math.floor(props.height)) : "full";
         const dark = scheme.dark(view);
         const C = theme.pick(theme.chrome, dark);
         const hex = (value) => (typeof ui.hex === "function" ? ui.hex(value) : value);
         const ink = hex(C.ink);
         const muted = hex(C.muted);
         const faint = hex(C.faint);
-        const compact = w < compactBreakpoint;
+        const compact = typeof w === "number" && w < compactBreakpoint;
 
         const txt = (value, size, color, extra) => ui.text(String(value), { size: size || 12, color: color || ink, ...(extra || {}) });
         const button = (key, label, help, onPress, options) => {
@@ -153,12 +153,13 @@ function createObserverView(ctx, actions) {
             () => invoke("onRefresh"),
             { variant: "primary", disabled: loading || !transport || typeof callbacks.onRefresh !== "function", loading },
         );
+        const controls = [refresh, button("obs-close", "Cerrar", "Volver a Rune", () => invoke("onClose"), { variant: "ghost" })];
         const header = compact
             ? ui.col({ gap: 0, fill: hex(C.bar) }, [
                 ui.row({ h: 44, px: 10, gap: 6, align: "center" }, [heading]),
-                ui.row({ h: 38, px: 10, gap: 6, align: "center" }, [refresh]),
+                ui.row({ h: 38, px: 10, gap: 6, align: "center" }, controls),
             ])
-            : ui.row({ h: headerHeight, px: 12, gap: 8, align: "center", fill: hex(C.bar) }, [heading, refresh]);
+            : ui.row({ h: headerHeight, px: 12, gap: 8, align: "center", fill: hex(C.bar) }, [heading, ...controls]);
 
         const content = [];
 
@@ -256,7 +257,7 @@ function createObserverView(ctx, actions) {
         return ui.col({ w, h, clip: true, fill: hex(C.paper) }, [
             header,
             ui.box({ h: 1, fill: hex(C.rim) }, []),
-            ui.col({ w, grow: 1, px: 12, py: 12, gap: 10, scrollY: true, fill: hex(C.paper) }, content),
+            ui.col({ w, grow: 1, minH: 0, px: 12, py: 12, gap: 10, scrollY: true, fill: hex(C.paper) }, content),
         ]);
     }
 

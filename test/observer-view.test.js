@@ -284,3 +284,14 @@ test("without callbacks the buttons are present but inert, not decorative no-ops
     a.equal(byKey(settings, "obs-save-token").props.disabled, true);
     a.equal(byKey(settings, "obs-clear-token").props.disabled, true);
 });
+
+test("fullscreen dialog fills its frame and exposes an explicit close action", () => {
+    const { ctx } = makeCtx();
+    let closed = false;
+    const view = createObserverView(ctx, { onClose: () => { closed = true; } });
+    const root = view.render({}, {}, model());
+    a.equal(root.props.w, "full");
+    a.equal(root.props.h, "full");
+    byKey(root, "obs-close").props.onPress();
+    a.equal(closed, true);
+});

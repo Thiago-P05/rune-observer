@@ -10,7 +10,7 @@ const { createObserverView } = require("./observer-view");
 
 const PANEL = "observer";
 const STORE = "observerSettings";
-const PANEL_WIDTH = 680;
+const ui = require("@opencode/ui");
 const DEFAULT_SETTINGS = { token: "" };
 
 function getService(ctx, name) {
@@ -22,7 +22,7 @@ function getService(ctx, name) {
 }
 
 module.exports = function create(ctx) {
-    const layout = getService(ctx, "Layout");
+    const dialog = getService(ctx, "Dialog");
     let signal = null;
     try {
         signal = typeof ctx.CreateSignal === "function" ? ctx.CreateSignal() : null;
@@ -57,7 +57,7 @@ module.exports = function create(ctx) {
         };
     }
 
-    const panel = { open: false, state: "closed", sessionId: "", directory: "", w: 1, h: 1 };
+    const panel = { open: false, state: "closed" };
     const state = {
         loading: false,
         data: null,
@@ -238,24 +238,36 @@ module.exports = function create(ctx) {
 
     const view = createObserverView(ctx, {
         onRefresh: () => refresh(),
+        onClose: () => {
+            dialog.Close();
+            dismiss();
+        },
         onSaveToken: (value) => saveToken(value),
         onClearToken: () => clearToken(),
     });
 
-    function panelState() {
-        if (!panel.open || !panel.sessionId) return "closed";
-        try {
-            return layout && typeof layout.PanelState === "function" ? layout.PanelState(PANEL, panel.sessionId) || "closed" : "closed";
-        } catch (_) {
-            return "closed";
-        }
+    function dismiss() {
+        if (!panel.open) return;
+        ticket += 1;
+        panel.open = false;
+        panel.state = "closed";
+        state.loading = false;
+        view.reset();
     }
 
     function openPanel() {
-        try {
-            if (layout && typeof layout.OpenPanel === "function") layout.OpenPanel(PANEL);
-        } catch (_) { /* the panel can still be opened from the launcher */ }
+        if (typeof dialog.IsOpen !== "function" || !dialog.IsOpen(PANEL)) dialog.Open(PANEL);
     }
+
+    ctx.AddSlot({
+        id: "observer",
+        at: "sidebar.section",
+        order: 20,
+        render: () => ui.button({
+            key: "obs-open", text: "Observador", icon: "observer",
+            variant: "ghost", w: "full", onPress: openPanel,
+        }),
+    });
 
     if (typeof ctx.AddCommand === "function") {
         ctx.AddCommand({
@@ -264,9 +276,6 @@ module.exports = function create(ctx) {
             slash: { name: "observador" },
             run: openPanel,
         });
-    }
-    if (typeof ctx.AddPanel !== "function") {
-        throw new Error("rune-observer: the host did not provide AddPanel");
     }
     if (typeof ctx.AddSettingsPage === "function") {
         ctx.AddSettingsPage({
@@ -278,28 +287,15 @@ module.exports = function create(ctx) {
             render: target => view.settings(target, snapshot()),
         });
     }
-    ctx.AddPanel({
+    ctx.AddDialog({
         id: PANEL,
         title: "Observador",
-        icon: "observer",
-        launcher: true,
-        width: PANEL_WIDTH,
-        onClose: () => {
-            ticket += 1;
-            panel.open = false;
-            panel.state = "closed";
-            state.loading = false;
-            view.reset();
-        },
-        render: (target, props) => {
-            const size = props && typeof props === "object" ? props : {};
+        size: "fullscreen",
+        onDismiss: dismiss,
+        render: target => {
             panel.open = true;
-            panel.sessionId = typeof size.sessionId === "string" ? size.sessionId : "";
-            panel.directory = typeof size.directory === "string" ? size.directory : "";
-            panel.w = Math.max(1, Math.floor(Number.isFinite(size.width) ? size.width : 1));
-            panel.h = Math.max(1, Math.floor(Number.isFinite(size.height) ? size.height : 1));
-            panel.state = panelState();
-            return view.render(target, size, snapshot());
+            panel.state = "visible";
+            return view.render(target, {}, snapshot());
         },
     });
 
@@ -315,7 +311,7 @@ module.exports = function create(ctx) {
         },
         transportAvailable,
         storeDurable: () => durable,
-        limits: { sessions: 100, panelWidth: PANEL_WIDTH },
+        limits: { sessions: 100 },
     };
 };
 
