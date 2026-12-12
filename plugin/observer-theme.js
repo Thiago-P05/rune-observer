@@ -5,18 +5,18 @@
 
 const chrome = {
     dark: {
-        paper: "#100c10", bar: "#161116", card: "#261e26", rowAlt: "#1b151b", rim: "#463645",
-        ink: "#f6eff5", muted: "#bfb0bc", faint: "#8f7f8c", chip: "#2e252c",
-        accent: "#efb4d6", accentBg: "#2e1a26",
+        paper: "#000000", bar: "#000000", card: "#1a1a1a", rowAlt: "#101010", rim: "#262626",
+        ink: "#fafafa", muted: "#b3b3b3", faint: "#919191", chip: "#262626",
+        accent: "#eeeeee", accentBg: "#222222",
         success: "#a4d58f", warning: "#edc47d", warningBg: "#332a1c",
-        error: "#ffb4a4", errorBg: "#3a1f24",
+        error: "#ffb4a4", errorBg: "#1a1a1a",
     },
     light: {
-        paper: "#ffffff", bar: "#ffffff", card: "#ffffff", rowAlt: "#f8f5f9", rim: "#d6ccd9",
-        ink: "#16111a", muted: "#5d5363", faint: "#7a707f", chip: "#f3eff5",
-        accent: "#a8286f", accentBg: "#fbe9f3",
+        paper: "#ffffff", bar: "#ffffff", card: "#ffffff", rowAlt: "#f7f7f7", rim: "#dedede",
+        ink: "#171717", muted: "#545454", faint: "#707070", chip: "#f1f1f1",
+        accent: "#262626", accentBg: "#eeeeee",
         success: "#38721a", warning: "#8a5900", warningBg: "#fff4d6",
-        error: "#b3261e", errorBg: "#fdecea",
+        error: "#b3261e", errorBg: "#fafafa",
     },
 };
 
