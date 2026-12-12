@@ -13,7 +13,7 @@ const VALID = {
     pending: 1,
 };
 
-test("the default endpoint is the documented loopback path", () => {
+test("the default endpoint is the documented Tailscale path", () => {
     const result = client.normalizeBaseUrl(undefined);
     a.equal(result.ok, true);
     a.equal(result.value.url, "http://127.0.0.1:8790/v1/activity");
@@ -25,7 +25,7 @@ test("loopback origins on another port are accepted; remote, https and pathful U
     for (const value of ["http://127.0.0.1:9000", "http://localhost:8790/", "http://[::1]:8790"]) {
         a.equal(client.normalizeBaseUrl(value).ok, true, value);
     }
-    for (const value of ["https://127.0.0.1:8790", "http://192.168.0.2:8790", "http://127.0.0.1.evil.example:8790",
+    for (const value of ["http://127.0.0.1:8789", "http://100.67.244.86:8790", "https://127.0.0.1:8790", "http://192.168.0.2:8790", "http://127.0.0.1.evil.example:8790",
         "ftp://127.0.0.1:8790", "not a url", "http://user:pass@127.0.0.1:8790",
         "http://127.0.0.1:8790/v1/activity", "http://127.0.0.1:8790?x=1", "http://127.0.0.1:8790#x"]) {
         const result = client.normalizeBaseUrl(value);

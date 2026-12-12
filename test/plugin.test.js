@@ -37,7 +37,7 @@ test("init.js is a window plugin that delegates to the panel module", () => {
     a.match(init, /observer\(ctx\)/);
 });
 
-test("the default endpoint is loopback and the token travels as Bearer", () => {
+test("the default endpoint is private and the token travels as Bearer", () => {
     a.equal(client.DEFAULT_BASE_URL, "http://127.0.0.1:8790");
     const spec = client.requestSpec("secret-token");
     a.equal(spec.ok, true);

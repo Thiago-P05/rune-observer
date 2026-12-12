@@ -199,12 +199,12 @@ module.exports = function create(ctx) {
         if (state.loading) return false;
         configured();
         if (!state.tokenConfigured) {
-            setError("missing_token", "Falta el token del backend local. Configuralo en Ajustes → Observador.");
+            setError("missing_token", "Falta el token del servidor de Observer. Configuralo en Ajustes → Observador.");
             fire();
             return false;
         }
         if (!transportAvailable()) {
-            setError("transport", "Este build de Rune no ofrece el servicio Http; no se puede consultar el backend local.");
+            setError("transport", "Este build de Rune no ofrece el servicio Http; no se puede consultar el servidor de Observer.");
             fire();
             return false;
         }
@@ -218,7 +218,7 @@ module.exports = function create(ctx) {
         } catch (_) {
             result = {
                 ok: false,
-                error: { code: "network", message: "No se pudo conectar con el backend local en 127.0.0.1:8790. ¿Está abierto el túnel?" },
+                error: { code: "network", message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale." },
             };
         }
         if (current !== ticket || !panel.open) return false;

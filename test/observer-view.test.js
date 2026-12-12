@@ -115,7 +115,7 @@ test("idle state explains the manual refresh and keeps the secure field in Setti
     a.equal(byKey(root, "obs-token"), null);
     const settings = view.settings({}, model());
     a.equal(byKey(settings, "obs-refresh"), null);
-    a.match(allText(settings).join("\n"), /Bearer a http:\/\/127\.0\.0\.1:8790\/v1\/activity/);
+    a.match(allText(settings).join("\n"), /Bearer a http:\/\/100\.67\.244\.85:8790\/v1\/activity/);
     a.ok(byKey(root, "obs-idle"));
     const field = byKey(settings, "obs-token");
     a.equal(field.props.secure, true);
@@ -177,7 +177,7 @@ test("loading keeps the last data and disables the refresh button", () => {
     a.equal(refresh.props.onPress, undefined);
     a.ok(byKey(root, "obs-sessions"));
     a.equal(byKey(root, "obs-loading"), null);
-    a.match(allText(root).join("\n"), /Consultando el backend local/);
+    a.match(allText(root).join("\n"), /Consultando el servidor de Observer/);
 });
 
 test("an error is shown safely and the previous data stays visible", () => {

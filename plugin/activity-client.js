@@ -1,6 +1,6 @@
 // Transport adapter for the Observador plugin.
 //
-// The backend is expected on the local tunnel http://127.0.0.1:8790. The token travels only
+// The backend is expected on the private Tailscale endpoint http://127.0.0.1:8790. The token travels only
 // in the Authorization header: never in the URL, never in a command line, never in a log and
 // never in an error message. The host's Http service (Http.FetchAsync) is the only transport;
 // this plugin deliberately does not spawn curl or another process, because its arguments
@@ -26,7 +26,7 @@ function configError(message) {
 }
 
 /**
- * Accepts only an http origin on a loopback host. The panel always uses the default; the
+ * Accepts the fixed Tailscale endpoint and loopback fixtures. The panel always uses the default; the
  * parameter exists so the adapter can be tested against a local fixture on another port.
  *
  * This is parsed by hand instead of with the web URL global: the plugin runtime is not
@@ -35,9 +35,10 @@ function configError(message) {
  */
 function normalizeBaseUrl(value) {
     const text = typeof value === "string" && value.trim() !== "" ? value.trim() : DEFAULT_BASE_URL;
+    if (text === DEFAULT_BASE_URL) return { ok: true, value: { origin: text, url: text + ACTIVITY_PATH } };
     const match = /^http:\/\/(\[::1\]|127\.0\.0\.1|localhost)(?::(\d{1,5}))?\/?$/i.exec(text);
     if (!match) {
-        return configError("La URL del backend debe ser http en loopback, sin ruta ni parámetros.");
+        return configError("La URL del backend debe ser la dirección privada autorizada, sin ruta ni parámetros.");
     }
     const host = match[1].toLowerCase();
     const portText = match[2];
@@ -49,7 +50,7 @@ function normalizeBaseUrl(value) {
         }
     }
     if (!LOOPBACK_HOSTS.has(host)) {
-        return configError("El backend debe ser loopback (127.0.0.1:8790).");
+        return configError("El backend debe usar la dirección autorizada (127.0.0.1:8790).");
     }
     const origin = "http://" + host + ":" + port;
     return { ok: true, value: { origin, url: origin + ACTIVITY_PATH } };
@@ -57,7 +58,7 @@ function normalizeBaseUrl(value) {
 
 function requestSpec(token, baseUrl) {
     if (typeof token !== "string" || token.trim() === "") {
-        return { ok: false, error: { code: "missing_token", message: "Falta el token del backend local." } };
+        return { ok: false, error: { code: "missing_token", message: "Falta el token del servidor de Observer." } };
     }
     if (!validToken(token)) {
         return { ok: false, error: { code: "config", message: "El token tiene caracteres no válidos." } };
@@ -104,7 +105,7 @@ async function fetchActivity(http, options) {
             ok: false,
             error: {
                 code: "transport",
-                message: "Este build de Rune no ofrece el servicio Http; no se puede consultar el backend local.",
+                message: "Este build de Rune no ofrece el servicio Http; no se puede consultar el servidor de Observer.",
             },
         };
     }
@@ -116,14 +117,14 @@ async function fetchActivity(http, options) {
             ok: false,
             error: {
                 code: "network",
-                message: "No se pudo conectar con el backend local en 127.0.0.1:8790. ¿Está abierto el túnel?",
+                message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale.",
             },
         };
     }
     if (answer === null || answer === undefined) {
         return {
             ok: false,
-            error: { code: "network", message: "El backend local no devolvió una respuesta." },
+            error: { code: "network", message: "El servidor de Observer no devolvió una respuesta." },
         };
     }
     const status = Number.isInteger(answer.status) ? answer.status : 0;

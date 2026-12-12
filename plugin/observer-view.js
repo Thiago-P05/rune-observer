@@ -136,7 +136,7 @@ function createObserverView(ctx, actions) {
         function subtitle() {
             if (!transport) return "Transporte HTTP no disponible";
             if (!configured) return "Token sin configurar";
-            if (loading) return "Consultando el backend local…";
+            if (loading) return "Consultando el servidor de Observer…";
             if (error) return "La última consulta falló";
             if (data) return "Actualizado " + model.relativeTime(lastRefreshAt || 0, now);
             return "Sin datos cargados";
@@ -149,7 +149,7 @@ function createObserverView(ctx, actions) {
         const refresh = button(
             "obs-refresh",
             loading ? "Actualizando…" : "Actualizar",
-            loading ? "Esperando la respuesta del backend" : "Consultar el backend local ahora; no hay refresco automático",
+            loading ? "Esperando la respuesta del backend" : "Consultar el servidor de Observer ahora; no hay refresco automático",
             () => invoke("onRefresh"),
             { variant: "primary", disabled: loading || !transport || typeof callbacks.onRefresh !== "function", loading },
         );
@@ -163,7 +163,7 @@ function createObserverView(ctx, actions) {
         const content = [];
 
         if (error) {
-            const retry = button("obs-retry", "Reintentar", "Volver a consultar el backend local", () => invoke("onRefresh"), {
+            const retry = button("obs-retry", "Reintentar", "Volver a consultar el servidor de Observer", () => invoke("onRefresh"), {
                 variant: "primary", disabled: loading || !transport || typeof callbacks.onRefresh !== "function",
             });
             content.push(ui.col({
@@ -234,14 +234,14 @@ function createObserverView(ctx, actions) {
                 }, rows));
             }
         } else if (!error) {
-            const title = loading ? "Consultando el backend local…" : "Sin datos cargados";
+            const title = loading ? "Consultando el servidor de Observer…" : "Sin datos cargados";
             const explanation = loading
                 ? "Esperá la respuesta; el panel no consulta solo."
                 : !transport
                     ? "Este build de Rune no ofrece Http.FetchAsync; el adaptador no tiene transporte al backend."
                     : !configured
                         ? "Configurá el token en Ajustes → Observador y después pulsá Actualizar."
-                        : "Pulsá Actualizar para consultar el backend local.";
+                        : "Pulsá Actualizar para consultar el servidor de Observer.";
             content.push(ui.col({
                 key: loading ? "obs-loading" : "obs-idle", pad: 16, gap: 6,
                 fill: hex(C.card), border: hex(transport ? C.rim : C.error), radius: 12,
