@@ -263,10 +263,14 @@ module.exports = function create(ctx) {
         id: "observer",
         at: "sidebar.section",
         order: 20,
-        render: () => ui.button({
-            key: "obs-open", text: "Observador", icon: "observer",
-            variant: "ghost", w: "full", onPress: openPanel,
-        }),
+        render: () => ui.row({
+            key: "obs-open", role: "button", label: "Observador",
+            w: "full", h: 28, px: 8, gap: 8, align: "center", radius: 6,
+            hover: "surface-hover", onPress: openPanel,
+        }, [
+            ui.icon("observer", { size: 16, color: "text-weaker" }),
+            ui.text("Observador", { size: 13, color: "text-weaker", truncate: true }),
+        ]),
     });
 
     if (typeof ctx.AddCommand === "function") {

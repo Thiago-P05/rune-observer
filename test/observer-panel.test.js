@@ -8,7 +8,11 @@ const Module = require("node:module");
 const viewState = { view: null, actions: null };
 const load = Module._load;
 Module._load = function (request) {
-    if (request === "@opencode/ui") return { button: props => props };
+    if (request === "@opencode/ui") return {
+        row: (props, children) => ({ ...props, children }),
+        icon: (name, props) => ({ name, ...props }),
+        text: (text, props) => ({ text, ...props }),
+    };
     if (request === "./observer-view") {
         return {
             createObserverView: (ctx, actions) => {
@@ -114,7 +118,10 @@ test("registers the panel and the /observador command, and opens on request", ()
     a.equal(h.calls.slot.at, "sidebar.section");
     a.ok(h.calls.slot.order > 10);
     const link = h.calls.slot.render();
-    a.equal(link.text, "Observador");
+    a.equal(link.children[1].text, "Observador");
+    a.equal(link.children[0].size, 16);
+    a.equal(link.h, 28);
+    a.equal(link.px, 8);
     link.onPress();
     a.equal(h.calls.command.slash.name, "observador");
     h.calls.command.run();
