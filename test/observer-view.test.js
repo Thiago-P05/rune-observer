@@ -4,7 +4,13 @@ const test = require("node:test");
 const a = require("node:assert/strict");
 const Module = require("node:module");
 
+// Rune claims children at construction, even when the parent is discarded.
+const placed = new WeakSet();
 function node(kind, props, children) {
+    for (const child of children || []) {
+        a.ok(!placed.has(child), "a node can only be placed once");
+        placed.add(child);
+    }
     return { kind, props: props || {}, children: Array.isArray(children) ? children : [] };
 }
 const ui = {

@@ -133,7 +133,7 @@ function createObserverView(ctx, actions) {
             )
             : null;
         const rightChildren = configToggle ? [configToggle, refresh] : [refresh];
-        const right = ui.row({ gap: 6, align: "center", shrink: false }, rightChildren);
+        const right = compact ? null : ui.row({ gap: 6, align: "center", shrink: false }, rightChildren);
         const header = compact
             ? ui.col({ gap: 0, fill: hex(C.bar) }, [
                 ui.row({ h: 44, px: 10, gap: 6, align: "center" }, configToggle ? [heading, configToggle] : [heading]),
