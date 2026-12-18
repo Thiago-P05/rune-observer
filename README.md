@@ -15,10 +15,10 @@ Panel nativo para supervisar bots de OpenCode. El [backend de Observer](https://
 | Pestaña | Qué hacer |
 |---|---|
 | Resumen | Consultá las decisiones pendientes y abrí la ficha de un bot. |
-| Agentes | Expandí un bot para ver sus archivos. Con gestión, **Revisar** solicita una revisión de su conversación más reciente entre las sesiones recibidas; no ejecuta una auditoría semanal. |
-| Mejoras | Leé el problema y la recomendación. Elegí un destino editable, ajustá el texto y proponé. Compará antes y después antes de aprobar o rechazar. |
+| Agentes | Expandí un bot y pulsá **Ver archivo** para leer la versión inventariada. Requiere gestión y no habilita edición directa. Con gestión, **Revisar** solicita una revisión de su conversación más reciente entre las sesiones recibidas; no ejecuta una auditoría semanal. |
+| Mejoras | Leé el problema y la recomendación. Elegí un destino editable, ajustá el texto y proponé. Al editar, solo se modifica el agregado. Compará ambas versiones antes de aprobar o rechazar. |
 | Informes | Consultá la automatización, las auditorías por semana, su evidencia y el informe consolidado cuando esté disponible. |
-| Historial | Revisá los cambios detectados y revertí los que sean elegibles. Si el archivo cambió, actualizá antes de decidir. |
+| Historial | Los extractos subrayados indican líneas y fragmentos eliminados (− rojo) y agregados (+ verde). Revisá los cambios detectados y revertí los que sean elegibles. Si el archivo cambió, actualizá antes de decidir. |
 
 **Ejemplo:** Informes muestra una regla incumplida; Mejoras reúne casos relacionados y permite proponer una corrección; Historial registra la intervención. Esto adapta [las tres ideas de SWO](https://github.com/Thiago-P05/opencode-observer#cómo-adaptamos-swo). Un cambio aplicado no es una mejora comprobada.
 
@@ -58,6 +58,6 @@ Ejecutá `node --test` desde la raíz del repositorio. Las pruebas incluyen el r
 
 ## Última actualización local
 
-Al pulsar **Actualizar**, el panel guarda la última respuesta completa validada de actividad y panorama en el Store local de Rune. Se restaura al abrir, incluso sin red. Cambiar de pestaña o abrir un agente no consulta el VPS. Una acción explícita manda únicamente su POST; Actualizar trae el resultado.
+Al pulsar **Actualizar**, el panel guarda la última respuesta completa validada de actividad y panorama en el Store local de Rune. Se restaura al abrir, incluso sin red. Cambiar de pestaña o abrir un agente no consulta el VPS. Al aprobar o rechazar se actualizan los datos automáticamente, incluso si otra persona ya resolvió la propuesta. No se repite la escritura. **Ver archivo** usa `POST /v1/file` con ID del bot, ruta inventariada y hash; su respuesta se mantiene fuera del Store.
 
 La copia puede incluir títulos, resúmenes, grupos, textos de versiones y contenidos editables cuando hay permisos de gestión. No tiene cifrado adicional. Se invalida al cambiar o quitar el token o si el servidor rechaza la autenticación. Los fallos de red no reemplazan la copia. Si Rune no ofrece Store, se conserva solo en memoria.

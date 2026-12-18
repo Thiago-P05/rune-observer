@@ -570,7 +570,15 @@ function previewText(value, limit) {
     return { text: cut, truncated: true };
 }
 
+function readableVersion(agentId, path, hash) {
+    return typeof agentId === "string" && /^bot-[a-z0-9][a-z0-9._-]*$/.test(agentId) &&
+        agentId !== "bot-observer" && typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash) &&
+        (isEditablePath(path) || path === "archive.md");
+}
+
 module.exports = {
+    readableVersion,
+    badText,
     MAX_AGENTS,
     MAX_FILES,
     MAX_REVIEWS,

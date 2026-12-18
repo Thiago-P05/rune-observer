@@ -127,7 +127,7 @@ const RAW_OVERVIEW = {
     reviews: [
         {
             id: "rev-new", agentId: "agent-b", sessionId: "ses-new", trigger: "manual", status: "proposed",
-            summary: "Actualizar memoria", path: "MEMORY.md", before: "viejo\nlinea", after: "nuevo\nlinea",
+            summary: "Actualizar memoria", path: "MEMORY.md", before: "viejo\nlinea", after: "viejo\nlinea\nnuevo\nlinea",
             createdAt: NOW - 1000,
         },
         {
@@ -540,7 +540,7 @@ test("Reviews tab shows status, before/after and approve/edit/reject only for ME
     a.match(allText(byKey(root, "obs-review-0-confirm")).join("\n"), /¿Aprobar la propuesta con el texto editado\?/);
     a.match(allText(byKey(root, "obs-review-0-confirm")).join("\n"), /Se aplicará exactamente el contenido editado/);
     byKey(root, "obs-review-0-confirm-approve-edit").props.onPress();
-    a.deepEqual(calls.approve, [["rev-new"], ["rev-new", "editado"]]);
+    a.deepEqual(calls.approve, [["rev-new"], ["rev-new", "viejo\nlinea\neditado"]]);
     // Folding again closes the details and cancels the edit locally, without a request.
     byKey(root, "obs-review-0-toggle").props.onPress();
     root = render(view, VIEW_WITH_DATA());
@@ -601,6 +601,11 @@ test("History tab requires an explicit confirmation before reverting", () => {
     root = expand(view, VIEW_WITH_DATA(), "obs-history-0-toggle");
     a.match(allText(root).join("\n"), /antes/);
     a.match(allText(root).join("\n"), /después/);
+    const removed = byKey(root, "obs-history-0-before-changes-marks").children[0].props;
+    const added = byKey(root, "obs-history-0-after-changes-marks").children[0].props;
+    a.match(removed.text, /^− L1.*\u0332/);
+    a.match(added.text, /^\+ L1.*\u0332/);
+    a.notEqual(removed.color, added.color);
     a.match(allText(root).join("\n"), /Autor/);
     a.match(allText(root).join("\n"), /no se puede revertir desde el panel/);
     a.equal(byKey(root, "obs-history-1-revert"), null);
@@ -1019,4 +1024,22 @@ test("Saved snapshots are not presented as a fresh connection", () => {
     a.match(allText(root).join(" "), /Copia guardada/);
     byKey(root, "obs-team-0").props.onPress();
     a.ok(byKey(render(view, input, 320), "obs-agent-toggle-0"));
+});
+
+test("Agentes lets management read only the selected matching file version", () => {
+    const calls = [];
+    const view = createObserverView(makeCtx().ctx, { onOpenFile: (...args) => calls.push(args) });
+    const input = VIEW_WITH_DATA();
+    input.overview.agents[1].id = "bot-pedro";
+    input.overview.agents[1].files[2].hash = "a".repeat(64);
+    openTab(view, input, "agents");
+    let root = expand(view, input, "obs-agent-toggle-1");
+    byKey(root, "obs-file-1-2-open").props.onPress();
+    a.deepEqual(calls, [["bot-pedro", "MEMORY.md", "a".repeat(64)]]);
+    const filePreview = { agentId: "bot-pedro", path: "MEMORY.md", hash: "a".repeat(64), content: "example preview" };
+    root = render(view, { ...input, filePreview });
+    a.ok(allText(root).includes(filePreview.content));
+    root = render(view, { ...input, filePreview, readOnly: true });
+    a.equal(byKey(root, "obs-file-1-2-open"), null);
+    a.ok(!allText(root).includes(filePreview.content));
 });

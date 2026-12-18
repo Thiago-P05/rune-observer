@@ -9,6 +9,7 @@
 const ui = require("@opencode/ui");
 const model = require("./activity-model");
 const overviewModel = require("./overview-model");
+const diff = require("./observer-diff");
 const faces = require("./bot-faces");
 const theme = require("./observer-theme");
 
@@ -342,7 +343,7 @@ function createObserverView(ctx, actions) {
             return ui.col({ key, gap: 6, px: 10, py: 8, fill: hex(C.rowAlt), radius: 8 },
                 pairs.filter(Boolean).map(([label, value, color], index) => detailRow(key + "-" + index, label, value, color)));
         }
-        function textPanel(label, value, key) {
+        function textPanel(label, value, key, marks, removed) {
             const expanded = expandedText.has(key);
             const preview = overviewModel.previewText(value, previewChars);
             const contentText = expanded ? value : preview.text;
@@ -351,6 +352,7 @@ function createObserverView(ctx, actions) {
                     txt(label.toUpperCase(), 9, faint, { weight: "semibold" }),
                     txt(plural(value.length, "carácter", "caracteres"), 9, faint),
                 ]),
+                ...(marks?.length ? [changeMarks(marks, removed, key)] : []),
                 txt(contentText === "" ? "(vacío)" : contentText, 11, contentText === "" ? faint : ink, { wrap: true }),
             ];
             if (preview.truncated) {
@@ -363,10 +365,31 @@ function createObserverView(ctx, actions) {
             }
             return ui.col({ key, minW: 0, gap: 4, pad: 8, fill: hex(C.chip), border: hex(C.rim), radius: 8 }, children);
         }
+        function changeMarks(marks, removed, key) {
+            const color = hex(removed ? C.error : C.success);
+            const more = key + "-changes";
+            const open = expandedText.has(more);
+            const rows = marks.slice(0, open ? 100 : 6).map(({ line, text }) => {
+                const visible = text.trim() ? text.replace(/\n$/, "") : text.replace(/ /g, "·").replace(/\n/g, "↵").replace(/\t/g, "⇥").replace(/\r/g, "␍");
+                // Plain Rune text: underline the excerpt without altering the original document.
+                const excerpt = overviewModel.previewText(visible, open ? 1600 : 320).text;
+                const marked = Array.from(excerpt).map(c => /\s/.test(c) ? c : c + "\u0332").join("");
+                return txt((removed ? "− " : "+ ") + "L" + line + "   " + marked, 12, color, { wrap: true, help: excerpt });
+            });
+            if (marks.length > 6 || marks.some(m => m.text.length > 320)) {
+                rows.push(button(more, open ? "Ver menos cambios" : "Ampliar cambios", "Alternar extractos", () => {
+                    if (open) expandedText.delete(more); else expandedText.add(more);
+                    fireView();
+                }, { variant: "ghost" }));
+            }
+            if (open && marks.length > 100) rows.push(txt("Primeros 100 fragmentos. Consultá el texto completo debajo.", 11, muted));
+            return ui.col({ key: more + "-marks", gap: 4, py: 4 }, rows);
+        }
         function beforeAfter(before, after, key) {
+            const { left, right } = diff.changes(before, after);
             return ui.col({ key: key + "-texts", gap: 6 }, [
-                textPanel("Antes", before, key + "-before"),
-                textPanel("Después", after, key + "-after"),
+                textPanel("Antes", before, key + "-before", left, true),
+                textPanel("Después", after, key + "-after", right, false),
             ]);
         }
         /** A Bots-style foldable row: the whole header is the button, the chevron shows its state. */
@@ -698,17 +721,23 @@ function createObserverView(ctx, actions) {
                             children.push(...latestSessionAction(agent, ai));
                             const fileRows = files.map((file, fi) => {
                                 const editable = file.editable === true;
-                                return ui.row({
-                                    key: "obs-file-" + ai + "-" + fi, gap: 8, align: "center",
-                                    px: 10, py: 6, fill: hex(C.chip), radius: 8,
-                                }, [
-                                    ui.col({ grow: 1, shrink: true, minW: 0, gap: 1, help: file.path + " · " + model.exactTime(file.updatedAt) }, [
-                                        txt(file.path, 12, ink, { weight: "medium", truncate: true }),
-                                        txt(plural(file.versions, "versión", "versiones") + " · " + model.relativeTime(file.updatedAt, now) +
-                                            " · " + overviewModel.hashShort(file.hash), 10, muted, { truncate: true }),
+                                const key = "obs-file-" + ai + "-" + fi;
+                                const preview = state.filePreview;
+                                const showing = !readOnly && preview && preview.agentId === agent.id &&
+                                    preview.path === file.path && preview.hash === file.hash;
+                                const canOpen = !readOnly && typeof callbacks.onOpenFile === "function" &&
+                                    overviewModel.readableVersion(agent.id, file.path, file.hash);
+                                return ui.col({ key, gap: 6, px: 10, py: 8, fill: hex(C.chip), radius: 8 }, [
+                                    txt(file.path, 12, ink, { weight: "medium", wrap: true }),
+                                    ui.row({ gap: 8, wrap: true, align: "center" }, [
+                                        txt(plural(file.versions, "versión", "versiones") + " · " + model.relativeTime(file.updatedAt, now) + " · " + overviewModel.hashShort(file.hash), 10, muted),
+                                        ...(editable ? [chip("obs-file-edit-" + ai + "-" + fi, readOnly ? "Solo lectura" : "Editable",
+                                            readOnly ? faint : hex(C.success))] : []),
+                                        ...(canOpen ? [button(key + "-open", showing ? "Cerrar" : "Ver archivo", "Leer " + file.path,
+                                            () => invoke("onOpenFile", agent.id, file.path, file.hash),
+                                            { variant: "ghost", disabled: loading || !!busy, loading: busy === "file:" + agent.id + ":" + file.path })] : []),
                                     ]),
-                                    ...(editable ? [chip("obs-file-edit-" + ai + "-" + fi, readOnly ? "Solo lectura" : "Editable",
-                                        readOnly ? faint : hex(C.success))] : []),
+                                    ...(showing ? [textPanel("Solo lectura", preview.content, key + "-preview")] : []),
                                 ]);
                             });
                             children.push(ui.col({ key: "obs-agent-body-" + ai, gap: 6, pl: compact ? 10 : 50, pr: 10, pb: 10 }, [
@@ -773,7 +802,7 @@ function createObserverView(ctx, actions) {
                         proposalPath = targets.length ? targets[0].path : null;
                     }
                     const busyPropose = busy === "propose:" + group.agentId + ":" + group.key;
-                    const anyBusy = busy !== "";
+                    const anyBusy = loading || busy !== "";
                     const children = [
                         ui.row({ gap: 8, align: "start", wrap: true }, [
                             avatar(agentName(group.agentId), 26),
@@ -905,6 +934,8 @@ function createObserverView(ctx, actions) {
                         const key = "obs-review-" + ri;
                         const canAct = overviewModel.canAct(review.status);
                         const editable = review.editable === true;
+                        const prefix = review.after.startsWith(review.before)
+                            ? review.before + review.after.slice(review.before.length).match(/^[\r\n]*/)[0] : "";
                         const editing = editingReviewId === review.id;
                         const expanded = editing || expandedReviews.has(review.id);
                         const title = review.summary ? review.summary.split("\n")[0] : "Revisión de " + review.path;
@@ -931,7 +962,7 @@ function createObserverView(ctx, actions) {
                         if (expanded) {
                             const busyApprove = busy === "approve:" + review.id;
                             const busyReject = busy === "reject:" + review.id;
-                            const anyBusy = busy !== "";
+                            const anyBusy = loading || busy !== "";
                             const actionsRow = [];
                             // Every approval needs an explicit confirmation with the path warning.
                             const approvalWarning = (edited) => ui.col({
@@ -954,7 +985,7 @@ function createObserverView(ctx, actions) {
                                         busyApprove ? "Aprobando…" : "Confirmar aprobación",
                                         "Confirmar la aprobación y escribir el archivo", () => {
                                             confirmApprove = null;
-                                            if (edited) invoke("onApproveReview", review.id, readEditor(reviewEditor));
+                                            if (edited) invoke("onApproveReview", review.id, prefix + readEditor(reviewEditor));
                                             else invoke("onApproveReview", review.id);
                                             fireView();
                                         }, { variant: "primary", disabled: anyBusy || typeof callbacks.onApproveReview !== "function", loading: busyApprove }),
@@ -963,6 +994,7 @@ function createObserverView(ctx, actions) {
                             if (readOnly) {
                                 actionsRow.push(txt("Solo lectura.", 10, faint));
                             } else if (editing) {
+                                actionsRow.push(txt(prefix || !review.before ? "Editá solo el agregado. El contenido anterior se conserva." : "El servidor solo admite agregados al texto original.", 11, muted));
                                 actionsRow.push(ui.field({
                                     key: key + "-edit-field", editor: reviewEditor, multiline: true, w: "full",
                                     minH: 160, maxH: 300, label: "Contenido propuesto para " + review.path,
@@ -1001,7 +1033,7 @@ function createObserverView(ctx, actions) {
                                         editingReviewId = review.id;
                                         confirmApprove = null;
                                         expandedReviews.add(review.id);
-                                        try { reviewEditor?.SetText(review.after); } catch (_) { /* the field shows what it can */ }
+                                        try { reviewEditor?.SetText(review.after.slice(prefix.length)); } catch (_) { /* the field shows what it can */ }
                                         fireView();
                                     }, { variant: "ghost", disabled: anyBusy || typeof callbacks.onApproveReview !== "function" }));
                                 }
@@ -1070,7 +1102,7 @@ function createObserverView(ctx, actions) {
                         const children = [header];
                         if (expanded) {
                             const busyRevert = busy === "revert:" + entry.id;
-                            const anyBusy = busy !== "";
+                            const anyBusy = loading || busy !== "";
                             const revertAction = !revertible
                                 ? [txt(readOnly ? "Solo lectura." : "Este cambio no se puede revertir desde el panel: " + REVERTIBLE_PATHS_TEXT + ".", 10, faint)]
                                 : confirming

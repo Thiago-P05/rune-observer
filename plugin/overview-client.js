@@ -12,7 +12,7 @@
 "use strict";
 
 const base = require("./activity-client");
-const { parseOverview, isEditablePath, MAX_TEXT, MAX_KEY, MAX_ADDITION } = require("./overview-model");
+const { readableVersion, badText, parseOverview, isEditablePath, MAX_TEXT, MAX_KEY, MAX_ADDITION } = require("./overview-model");
 
 const OVERVIEW_PATH = "/v1/overview";
 const REVIEW_PATH = "/v1/review";
@@ -107,6 +107,11 @@ const OPERATION_FORBIDDEN = new Set(["management_required", "read_only_path", "c
 
 function failure(status, payload) {
     const code = safeCode(payload && payload.error);
+    if (status === 409 && (code === "not_proposed" || code === "conflict")) {
+        return { ok: false, error: { code, message: code === "not_proposed"
+            ? "La propuesta ya no está pendiente. No se repitió la operación."
+            : "El archivo cambió desde la propuesta. No se sobrescribió." } };
+    }
     if (status === 401 || (status === 403 && !OPERATION_FORBIDDEN.has(code))) {
         return {
             ok: false,
@@ -235,7 +240,20 @@ function revertHistory(http, options) {
     return postAction(http, REVERT_PATH, settings.token, { id: id.value }, settings.baseUrl);
 }
 
+function fetchFile(http, { token, agentId, path, hash, baseUrl }) {
+    if (!readableVersion(agentId, path, hash))
+        return configError("El archivo no tiene una versión válida. Actualizá el inventario.");
+    return call(http, requestSpec("POST", "/v1/file", token, { agentId, path, hash }, baseUrl), payload => {
+        if (!payload || payload.agentId !== agentId || payload.path !== path || payload.hash !== hash ||
+            typeof payload.content !== "string" || badText(payload.content, true))
+            return formatError("El archivo recibido no coincide con la versión solicitada.");
+        if (payload.content.length > 65536) return formatError("La vista previa admite hasta 64 KiB.");
+        return { ok: true, value: { agentId, path, hash, content: payload.content } };
+    });
+}
+
 module.exports = {
+    fetchFile,
     OVERVIEW_PATH,
     REVIEW_PATH,
     PROPOSE_PATH,

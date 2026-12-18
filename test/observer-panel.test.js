@@ -570,10 +570,10 @@ test("Revisar en curso no bloquea Actualizar ni otras acciones y no hace polling
     a.equal(await pending, true);
     state = h.api.state();
     a.deepEqual(state.reviewRequests, { "ses-1": { status: "sent" } });
-    a.equal(state.notice, "Revisión rechazada. Pulsá Actualizar para ver el resultado.");
-    // Exactly the explicit requests: 1 review, 2 GET of the refresh, 1 reject. Nothing else.
-    a.equal(h.calls.http.length - base, 4);
-    a.equal(specsFor(h, "/v1/activity").length, 2);
+    a.equal(state.notice, "Revisión rechazada.");
+    // One manual refresh and one synchronization after rejecting, no polling.
+    a.equal(h.calls.http.length - base, 6);
+    a.equal(specsFor(h, "/v1/activity").length, 3);
     // The next completed Actualizar replaces the local mark with the snapshot.
     a.equal(await h.api.refresh(), true);
     a.deepEqual(h.api.state().reviewRequests, {});
@@ -831,4 +831,82 @@ test("cerrar y reabrir el panel mantiene la última consulta sin tráfico extra"
     render(h);
     a.equal(h.api.state().overview,previous);
     a.equal(h.calls.http.length,2);
+});
+
+for (const code of ["not_proposed", "conflict", "success"]) {
+    test("decision sync without repeating a write: " + code, async () => {
+        const h = mount({ token: "test-token" });
+        await h.api.refresh();
+        const next = JSON.parse(JSON.stringify(VALID_OVERVIEW));
+        next.reviews[0].status = code === "conflict" ? "conflict" : "rejected";
+        h.config.overviewPayload = next;
+        if (code !== "success") {
+            h.config.actionStatus = 409;
+            h.config.actionPayload = { error: code };
+        }
+        a.equal(await h.api.rejectReview("rev-edit"), code === "success");
+        a.equal(h.api.state().overview.reviews.find(r => r.id === "rev-edit").status, next.reviews[0].status);
+        if (code === "conflict") a.equal(h.api.state().actionError.code, code);
+        if (code === "not_proposed") a.match(h.api.state().notice, /ya estaba resuelta/);
+        a.equal(await h.api.approveReview("rev-edit"), false);
+        a.equal(h.calls.http.filter(s => s.method === "POST").length, 1);
+        a.equal(JSON.parse(h.getStoreValue().dashboard).overview.reviews[0].status, next.reviews[0].status);
+    });
+}
+
+test("failed sync cannot resurrect a resolved proposal", async () => {
+    const h = mount({ token: "test-token" });
+    await h.api.refresh();
+    h.config.overviewStatus = 503;
+    a.equal(await h.api.approveReview("rev-edit"), true);
+    a.equal(h.api.state().overview, null);
+    a.equal(h.getStoreValue().dashboard, undefined);
+    a.equal(await h.api.rejectReview("rev-edit"), false);
+    a.equal(h.calls.http.filter(s => s.method === "POST").length, 1);
+});
+
+test("file reader requires inventory, exact version and management; content stays transient", async () => {
+    const ov = JSON.parse(JSON.stringify(VALID_OVERVIEW));
+    const hash = "a".repeat(64);
+    ov.agents[0].id = "bot-test";
+    ov.agents[0].files[0].hash = hash;
+    const file = { agentId: "bot-test", path: "MEMORY.md", hash, content: "private preview" };
+    const h = mount({ token: "test-token", overviewPayload: ov, actionPayload: file });
+    await h.api.refresh();
+    a.equal(await h.api.openFile("bot-test", "../.env", hash), false);
+    a.equal(await h.api.openFile("bot-test", "MEMORY.md", "b".repeat(64)), false);
+    a.equal(await h.api.openFile("bot-test", "MEMORY.md", hash), true);
+    a.deepEqual(h.api.state().filePreview, file);
+    a.equal(JSON.stringify(h.getStoreValue()).includes(file.content), false);
+    a.equal(specsFor(h, "/v1/file").length, 1);
+    await h.api.refresh();
+    a.equal(h.api.state().filePreview, null);
+    h.config.actionPayload = { ...file, path: "AGENTS.md" };
+    a.equal(await h.api.openFile("bot-test", "MEMORY.md", hash), false);
+    a.equal(h.api.state().filePreview, null);
+    ov.automation.canManage = false;
+    await h.api.refresh();
+    a.equal(await h.api.openFile("bot-test", "MEMORY.md", hash), false);
+    a.equal(specsFor(h, "/v1/file").length, 2);
+});
+test("file preview refuses bidi overrides, oversized text and late responses after close", async () => {
+    const ov = JSON.parse(JSON.stringify(VALID_OVERVIEW));
+    const hash = "f".repeat(64);
+    ov.agents[0].id = "bot-test";
+    ov.agents[0].files[0].hash = hash;
+    const file = { agentId: "bot-test", path: "MEMORY.md", hash };
+    const h = mount({ token: "test-token", overviewPayload: ov });
+    await h.api.refresh();
+    for (const content of ["unsafe\u202e", "a".repeat(65537)]) {
+        h.config.actionPayload = { ...file, content };
+        a.equal(await h.api.openFile(file.agentId, file.path, hash), false);
+        a.equal(h.api.state().filePreview, null);
+    }
+    let release;
+    h.setHttpHandler(() => new Promise(resolve => { release = resolve; }));
+    const pending = h.api.openFile(file.agentId, file.path, hash);
+    h.calls.panel.onClose();
+    release({ ok: true, status: 200, json: { ...file, content: "old private file" } });
+    a.equal(await pending, false);
+    a.equal(h.api.state().filePreview, null);
 });

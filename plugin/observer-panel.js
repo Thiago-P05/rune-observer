@@ -192,6 +192,7 @@ module.exports = function create(ctx) {
         if (signal && typeof signal.Version === "function") signal.Version();
         configured();
         return {
+            filePreview: state.filePreview || null,
             loading: state.loading,
             data: state.data,
             error: state.error,
@@ -236,6 +237,7 @@ module.exports = function create(ctx) {
     }
 
     function resetData() {
+        state.filePreview = null;
         ticket += 1;
         epoch += 1;
         state.reviewRequests = {};
@@ -352,6 +354,7 @@ module.exports = function create(ctx) {
             fire();
             return false;
         }
+        state.filePreview = null;
         state.loading = true;
         state.error = null;
         state.overviewError = null;
@@ -423,6 +426,19 @@ module.exports = function create(ctx) {
         return matches.find((file) => file.path === path && overviewModel.isEditablePath(file.path)) || null;
     }
 
+    function openFile(agentId, path, hash) {
+        configured();
+        const file = state.overview?.agents.find(a => a.id === agentId)?.files.find(f => f.path === path);
+        if (!file || file.hash !== hash || !state.overview?.automation?.canManage || readOnly()) return false;
+        if (state.filePreview?.agentId === agentId && state.filePreview.path === path) {
+            state.filePreview = null;
+            fire();
+            return true;
+        }
+        return runAction("file:" + agentId + ":" + path, () =>
+            overviewClient.fetchFile(getHttp(), { token: readToken(), agentId, path, hash }), "");
+    }
+
     async function runAction(key, request, successMessage) {
         if (disposed) return false;
         if (readOnly()) return failAction("read_only", READ_ONLY_MESSAGE);
@@ -434,6 +450,7 @@ module.exports = function create(ctx) {
         if (!transportAvailable()) {
             return failAction("transport", "Este build de Rune no ofrece el servicio Http; no se puede consultar el servidor de Observer.");
         }
+        state.filePreview = null;
         state.busy = key;
         state.actionError = null;
         state.notice = "";
@@ -451,6 +468,21 @@ module.exports = function create(ctx) {
         }
         if (disposed || state.busy !== key || current !== ticket) return false;
         if (actionToken !== readToken()) { configured(); fire(); return false; }
+        const decision = /^(approve|reject):/.test(key);
+        if (decision && (result.ok || ["not_proposed", "conflict"].includes(result.error?.code))) {
+            // Never retry a mutation. Invalidate the old snapshot even if the follow-up GET fails.
+            state.busy = null;
+            state.overview = null;
+            persist(actionToken, true);
+            await refresh();
+            if (disposed || (ticket !== current && ticket !== current + 1) || actionToken !== readToken()) return result.ok;
+            if (result.ok) state.notice = successMessage;
+            else if (result.error.code === "not_proposed" && state.overview)
+                state.notice = "La propuesta ya estaba resuelta. Lista actualizada sin repetir la operación.";
+            else state.actionError = result.error;
+            fire();
+            return result.ok;
+        }
         if (!result.ok) {
             if (result.error?.code === "unauthorized") {
                 view.reset();
@@ -464,6 +496,11 @@ module.exports = function create(ctx) {
         }
         state.busy = null;
         state.actionError = null;
+        if (key.startsWith("file:")) {
+            state.filePreview = result.value;
+            fire();
+            return true;
+        }
         state.notice = successMessage + " Pulsá Actualizar para ver el resultado.";
         fire();
         return true;
@@ -556,6 +593,7 @@ module.exports = function create(ctx) {
         if (readOnly()) return failAction("read_only", READ_ONLY_MESSAGE);
         const review = findReview(id);
         if (!review) return failAction("not_found", "No se encontró la revisión.");
+        if (!overviewModel.canAct(review.status)) return failAction("not_proposed", "La propuesta ya no está pendiente.");
         if (after !== undefined) {
             if (typeof after !== "string") return failAction("config", "El contenido editado debe ser texto.");
             if (!review.editable || !overviewModel.isEditablePath(review.path)) {
@@ -575,6 +613,7 @@ module.exports = function create(ctx) {
     function rejectReview(id) {
         if (readOnly()) return failAction("read_only", READ_ONLY_MESSAGE);
         if (!findReview(id)) return failAction("not_found", "No se encontró la revisión.");
+        if (!overviewModel.canAct(findReview(id).status)) return failAction("not_proposed", "La propuesta ya no está pendiente.");
         return runAction(
             "reject:" + id,
             () => overviewClient.rejectReview(getHttp(), { token: readToken(), id }),
@@ -604,6 +643,7 @@ module.exports = function create(ctx) {
     }
 
     const view = createObserverView(ctx, {
+        onOpenFile: openFile,
         onRefresh: () => refresh(),
         onSaveToken: (value) => saveToken(value),
         onClearToken: () => clearToken(),
@@ -621,7 +661,14 @@ module.exports = function create(ctx) {
     ctx.AddPanel({
         id: PANEL, title: "Observador", icon: "observer",
         launcher: true, width: 680,
-        onClose: () => view.reset(),
+        onClose: () => {
+            state.filePreview = null;
+            if (state.busy?.startsWith("file:")) {
+                ticket++;
+                state.busy = null;
+            }
+            view.reset();
+        },
         render: (target, props) => view.render(target, props || {}, snapshot()),
     });
 
@@ -646,6 +693,7 @@ module.exports = function create(ctx) {
 
     return {
         refresh,
+        openFile,
         saveToken,
         clearToken,
         triggerReview,
