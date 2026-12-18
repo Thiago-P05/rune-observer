@@ -1,9 +1,6 @@
 // Pure model for the Observador panel.
 //
-// The backend contract is deliberately small: sessions, their aggregate counters and the
-// number of sessions that reached 10 messages without review. Nothing here reads a session
-// title, a message, a tool name or an error body, so none of that can reach the panel even
-// if a backend adds it to the JSON.
+// Optional display labels only; never copy arbitrary backend fields.
 "use strict";
 
 const MAX_SESSIONS = 100;
@@ -43,11 +40,17 @@ function parseSession(raw, index) {
     if (!timestamp(raw.updatedAt)) {
         return formatError(at + ".updatedAt", "expected unix milliseconds");
     }
-    // Only the contract fields are copied. Anything else in the entry is ignored on purpose.
+    const labels = {};
+    for (const key of ["agent", "project", "conversation"]) {
+        const value = raw[key];
+        if (typeof value === "string" && value.trim() && value.length <= 100 &&
+            !/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]|Bearer\s/i.test(value)) labels[key] = value.trim();
+    }
     return {
         ok: true,
         value: {
             id: raw.id,
+            ...labels,
             messages: raw.messages,
             tools: raw.tools,
             errors: raw.errors,

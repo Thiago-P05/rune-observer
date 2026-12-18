@@ -95,3 +95,11 @@ test("exact time is compact UTC or a clear placeholder", () => {
     a.equal(model.exactTime(0), "sin fecha");
     a.equal(model.exactTime(Date.UTC(2026, 0, 2, 3, 4, 5)), "2026-01-02 03:04:05 UTC");
 });
+
+test("accepts only bounded display labels", () => {
+    const row = {id:"ses-x", messages:1, tools:0, errors:0, updatedAt:1};
+    const labels = {agent:"bot-pedro", conversation:"Resumen", project:"Ventas"};
+    const parse = fields => model.parseActivity({pending:0, sessions:[{...row,...fields}]}).value.sessions[0];
+    a.deepEqual(parse(labels), {...row,...labels});
+    a.deepEqual(parse({agent:"fake\nagent", conversation:"Bearer private", project:"a".repeat(101)}), row);
+});

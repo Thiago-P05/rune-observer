@@ -22,7 +22,8 @@ test("the manifest declares the independent id, entry and global token Store", (
     const toml = fs.readFileSync(path.join(pluginDir, "plugin.toml"), "utf8");
     a.match(toml, /^id = "rune-observer"$/m);
     a.match(toml, /^name = "Observador"$/m);
-    a.match(toml, /^version = "0\.1\.0"$/m);
+    a.match(toml, /^capabilities = \["network"\]$/m);
+    a.match(toml, /^version = "0\.5\.0"$/m);
     a.match(toml, /^contract = "1\.15"$/m);
     a.match(toml, /^entry = "init\.js"$/m);
     a.match(toml, /^name = "observerSettings"$/m);
@@ -48,7 +49,7 @@ test("the default endpoint is private and the token travels as Bearer", () => {
 
 test("production sources do not log, spawn processes or read environment credentials", () => {
     const files = walk(pluginDir, []).filter((file) => file.endsWith(".js"));
-    a.ok(files.length >= 6);
+    a.ok(files.length >= 8);
     for (const file of files) {
         const source = fs.readFileSync(file, "utf8");
         a.equal(/console\./.test(source), false, file);
@@ -68,4 +69,22 @@ test("the panel keeps one global Store name and the view uses a secure token fie
     a.match(view, /secure: true/);
     a.match(view, /obs-token/);
     a.match(view, /No se envía|no se muestra|Bearer a/);
+});
+
+test("the dashboard uses Rune’s side panel, not an overlay or a settings route", () => {
+    const panel = fs.readFileSync(path.join(pluginDir, "observer-panel.js"), "utf8");
+    a.match(panel, /AddPanel/);
+    a.match(panel, /AddSettingsPage/);
+    a.doesNotMatch(panel, /AddSlot|OpenSettings|AddDialog/);
+    a.equal(/Process\.RunAsync/.test(panel), false);
+});
+
+test("the parallel endpoints are present with the same Bearer isolation", () => {
+    const client = fs.readFileSync(path.join(pluginDir, "overview-client.js"), "utf8");
+    const model = fs.readFileSync(path.join(pluginDir, "overview-model.js"), "utf8");
+    for (const path of ["/v1/overview", "/v1/review", "/v1/propose", "/v1/approve", "/v1/reject", "/v1/revert"]) {
+        a.ok(client.includes(path), path);
+    }
+    a.match(client, /Authorization: "Bearer " \+ token\.trim\(\)/);
+    a.match(model, /MEMORY\.md/);
 });

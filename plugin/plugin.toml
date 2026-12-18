@@ -1,9 +1,10 @@
 id = "rune-observer"
 name = "Observador"
-version = "0.1.0"
+version = "0.5.0"
+capabilities = ["network"]
 contract = "1.15"
 entry = "init.js"
-description = "Métricas y sesiones desde un backend privado por Tailscale."
+description = "Actividad, revisiones e historial junto al chat."
 
 [[stores]]
 name = "observerSettings"
