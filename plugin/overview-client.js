@@ -41,7 +41,7 @@ function networkError() {
         ok: false,
         error: {
             code: "network",
-            message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale.",
+            message: "No se pudo conectar con el servidor de Observer. Verificá la URL configurada y la red privada.",
         },
     };
 }

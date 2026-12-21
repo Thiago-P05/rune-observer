@@ -374,7 +374,7 @@ module.exports = function create(ctx) {
         } catch (_) {
             activity = {
                 ok: false,
-                error: { code: "network", message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale." },
+                error: { code: "network", message: "No se pudo conectar con el servidor de Observer. Verificá la URL configurada y la red privada." },
             };
             overview = activity;
         }
@@ -463,7 +463,7 @@ module.exports = function create(ctx) {
         } catch (_) {
             result = {
                 ok: false,
-                error: { code: "network", message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale." },
+                error: { code: "network", message: "No se pudo conectar con el servidor de Observer. Verificá la URL configurada y la red privada." },
             };
         }
         if (disposed || state.busy !== key || current !== ticket) return false;
@@ -534,7 +534,7 @@ module.exports = function create(ctx) {
         } catch (_) {
             result = {
                 ok: false,
-                error: { code: "network", message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale." },
+                error: { code: "network", message: "No se pudo conectar con el servidor de Observer. Verificá la URL configurada y la red privada." },
             };
         }
         if (disposed || at !== epoch) return false;

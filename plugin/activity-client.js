@@ -1,6 +1,6 @@
 // Transport adapter for the Observador plugin.
 //
-// The backend is expected on the private Tailscale endpoint http://127.0.0.1:8790. The token travels only
+// The backend uses DEFAULT_BASE_URL (loopback by default; set your private endpoint, e.g. Tailscale). The token travels only
 // in the Authorization header: never in the URL, never in a command line, never in a log and
 // never in an error message. The host's Http service (Http.FetchAsync) is the only transport;
 // this plugin deliberately does not spawn curl or another process, because its arguments
@@ -26,7 +26,7 @@ function configError(message) {
 }
 
 /**
- * Accepts the fixed Tailscale endpoint and loopback fixtures. The panel always uses the default; the
+ * Accepts the configured DEFAULT_BASE_URL and loopback fixtures. The panel always uses the default; the
  * parameter exists so the adapter can be tested against a local fixture on another port.
  *
  * This is parsed by hand instead of with the web URL global: the plugin runtime is not
@@ -50,7 +50,7 @@ function normalizeBaseUrl(value) {
         }
     }
     if (!LOOPBACK_HOSTS.has(host)) {
-        return configError("El backend debe usar la dirección autorizada (127.0.0.1:8790).");
+        return configError("El backend debe usar la URL privada configurada o una dirección loopback.");
     }
     const origin = "http://" + host + ":" + port;
     return { ok: true, value: { origin, url: origin + ACTIVITY_PATH } };
@@ -117,7 +117,7 @@ async function fetchActivity(http, options) {
             ok: false,
             error: {
                 code: "network",
-                message: "No se pudo conectar con el servidor de Observer en 127.0.0.1:8790. Comprobá Tailscale.",
+                message: "No se pudo conectar con el servidor de Observer. Verificá la URL configurada y la red privada.",
             },
         };
     }

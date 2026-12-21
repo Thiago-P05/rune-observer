@@ -204,7 +204,7 @@ test("idle state explains the manual refresh and keeps the secure field in Setti
     a.equal(byKey(root, "obs-token"), null);
     const settings = view.settings({}, model());
     a.equal(byKey(settings, "obs-refresh"), null);
-    a.match(allText(settings).join("\n"), /Bearer a http:\/\/100\.67\.244\.85:8790\/v1\/activity/);
+    a.match(allText(settings).join("\n"), /Bearer a http:\/\/127\.0\.0\.1:8790\/v1\/activity/);
     a.match(allText(settings).join("\n"), /no se comparte con Bots/);
     a.ok(byKey(root, "obs-idle"));
     const field = byKey(settings, "obs-token");

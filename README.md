@@ -6,7 +6,7 @@ Panel nativo para supervisar bots de OpenCode. El [backend de Observer](https://
 
 1. [Prepará el VPS y los bots](https://github.com/Thiago-P05/opencode-observer#qué-hay-que-crear). Para auditorías con IA necesitás el perfil `bot-observer` en el servidor. El panel no crea el bot ni activa un proveedor.
 2. En Windows copiá **todo el contenido** de `plugin/` a `%APPDATA%\rune-opencode\plugins\rune-observer\`. `plugin.toml` debe quedar directamente dentro de `rune-observer`, junto con `init.js`, `bot-faces.js`, la licencia de avatares y `icons/`. Respaldá la versión anterior fuera de `plugins/`.
-3. Recargá Observador en **Ajustes → Extensiones**. El manifiesto requiere el permiso `network`. Comprobá la conexión a la red privada del VPS. Si usás otro servidor revisá las direcciones de ambos clientes HTTP.
+3. Recargá Observador en **Ajustes → Extensiones**. El manifiesto requiere el permiso `network`. Por defecto el panel usa `http://127.0.0.1:8790`. Para consultar el backend en otro equipo, editá `DEFAULT_BASE_URL` en `plugin/activity-client.js` con la URL privada (por ejemplo, la IP de tu Tailscale) y recargá el plugin. En ese mismo archivo se acepta también loopback para pruebas locales.
 4. En **Ajustes → Observador** guardá el token de lectura para consultar metadatos o la clave de gestión para ver evidencia y decidir propuestas. Usá solo el valor de la credencial, sin `Bearer`. No la pegues en el chat.
 5. Abrí `/observador` o **Panel derecho → + → Observador** y pulsá **Actualizar**. Abrir el panel no dispara consultas.
 
@@ -47,8 +47,8 @@ Ejecutá `node --test` desde la raíz del repositorio. Las pruebas incluyen el r
   advertencia de impacto. El backend sigue siendo quien valida hash, autor, contenido y permisos.
 - El token no está hardcodeado, no se imprime, no se registra y no se incluye en errores. La vista
   recibe solo `tokenConfigured: boolean`.
-- La URL se limita al VPS de Tailscale y a loopback para fixtures de test, `http:`, sin ruta, query
-  ni credenciales.
+- La URL solo puede ser el `DEFAULT_BASE_URL` configurado o una dirección loopback para pruebas,
+  `http:`, sin ruta, query ni credenciales.
 - Los errores del backend se reducen a un código HTTP o a `{error:codigo}`; nunca se muestra el
   cuerpo completo. Un 403 con código de operación (`management_required`, `read_only_path`,
   `cross_site`, `not_allowed`) se informa como error de acción sin borrar los datos; un 401 o un
@@ -61,3 +61,7 @@ Ejecutá `node --test` desde la raíz del repositorio. Las pruebas incluyen el r
 Al pulsar **Actualizar**, el panel guarda la última respuesta completa validada de actividad y panorama en el Store local de Rune. Se restaura al abrir, incluso sin red. Cambiar de pestaña o abrir un agente no consulta el VPS. Al aprobar o rechazar se actualizan los datos automáticamente, incluso si otra persona ya resolvió la propuesta. No se repite la escritura. **Ver archivo** usa `POST /v1/file` con ID del bot, ruta inventariada y hash; su respuesta se mantiene fuera del Store.
 
 La copia puede incluir títulos, resúmenes, grupos, textos de versiones y contenidos editables cuando hay permisos de gestión. No tiene cifrado adicional. Se invalida al cambiar o quitar el token o si el servidor rechaza la autenticación. Los fallos de red no reemplazan la copia. Si Rune no ofrece Store, se conserva solo en memoria.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).

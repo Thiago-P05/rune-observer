@@ -9,6 +9,7 @@
 const ui = require("@opencode/ui");
 const model = require("./activity-model");
 const overviewModel = require("./overview-model");
+const activityClient = require("./activity-client");
 const diff = require("./observer-diff");
 const faces = require("./bot-faces");
 const theme = require("./observer-theme");
@@ -428,7 +429,7 @@ function createObserverView(ctx, actions) {
                 if (invoke("onClearToken") === true) clearEditor(tokenEditor);
             }, { variant: "ghost", disabled: !configured || typeof callbacks.onClearToken !== "function" });
             const notes = [
-                txt("Se envía como Bearer a http://127.0.0.1:8790/v1/activity.", 11, faint),
+                txt("Se envía como Bearer a " + activityClient.DEFAULT_BASE_URL + "/v1/activity.", 11, faint),
                 txt("El mismo token se usa para el resumen, las revisiones y el historial.", 11, faint),
                 txt("Para gestionar propuestas, el token de este mismo campo debe permitir gestión.", 11, faint),
                 txt("El token es propio de Observador; no se comparte con Bots.", 11, faint),
@@ -443,7 +444,7 @@ function createObserverView(ctx, actions) {
             }, [
                 ui.col({ gap: 2 }, [
                     txt("Conexión", 14, ink, { weight: "semibold" }),
-                    txt("Servidor privado de Observer por Tailscale.", 11, muted),
+                    txt("Servidor privado de Observer configurado en el plugin.", 11, muted),
                 ]),
                 status, field, ui.row({ gap: 6, pt: 2 }, [save, clear]),
                 divider("obs-config-div"),
